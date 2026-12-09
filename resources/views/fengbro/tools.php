@@ -38,7 +38,7 @@ $financeCatalog = $toolSubpage === 'finance' ? fengbroFinanceDefaultItems() : []
 <div class="content-header">
     <div>
         <h1>鋒兄工具</h1>
-        <p style="margin-top: 8px; color: var(--muted-text);">比價、新聞、媒體轉檔與常用工具（對齊 Appwrite 版）。</p>
+        <p style="margin-top: 8px; color: var(--muted-text);">比價、新聞與媒體轉檔</p>
     </div>
 </div>
 
@@ -131,7 +131,7 @@ $financeCatalog = $toolSubpage === 'finance' ? fengbroFinanceDefaultItems() : []
                     </div>
                 </div>
                 <form role="search" class="fengbro-search-form" data-news-search-form style="margin-top:14px;">
-                    <input class="form-control" style="flex:1;min-width:220px;" type="search" data-news-query placeholder="例如 捷運、桃園、房價" enterkeyhint="search">
+                    <label class="news-title-field"><input class="form-control" type="search" data-news-query aria-label="新聞標題搜尋" aria-describedby="newsTitleHint" placeholder=" " enterkeyhint="search"><span id="newsTitleHint" class="news-title-hint">Claude ChatGPT Gemini Grok Muse MiniMax DeepSeek Kimi Qwen Hy GLM Step Command Code OpenCode</span></label>
                     <button type="submit" class="btn btn-primary" data-news-search aria-label="提交搜尋">
                         <i class="fa-solid fa-search"></i> <span>搜尋</span>
                     </button>
@@ -183,7 +183,7 @@ $financeCatalog = $toolSubpage === 'finance' ? fengbroFinanceDefaultItems() : []
                 <div data-news-pop-zhongli style="margin-top:12px;"><p class="tool-muted">載入人口統計…</p></div>
             </div>
         </section>
-        <script src="assets/js/tool-news.js" defer></script>
+        <script src="assets/js/tool-news.js?v=20261209" defer></script>
     <?php elseif ($toolSubpage === 'image-convert'): ?>
         <section id="imageConvertTool" class="card">
             <div style="margin-bottom:16px;">
@@ -347,7 +347,7 @@ $financeCatalog = $toolSubpage === 'finance' ? fengbroFinanceDefaultItems() : []
             <div style="margin-bottom:16px;">
                 <h3 class="card-title" style="margin-bottom:4px;"><i class="fa-solid fa-film"></i> 影片合併</h3>
                 <p style="color:var(--muted-text);line-height:1.6;margin:0;">
-                    上傳 2～12 段影片／音訊，伺服器以 ffmpeg 依序合併（對齊 Appwrite VideoMerge 的伺服器簡化版）。需本機安裝 ffmpeg。
+                    依播放順序選取 1～12 段影音，匯出 MP4 影片或 MP3 音訊。
                 </p>
             </div>
             <div class="ybc-status-card" data-vm-env style="margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid var(--border-color);">檢查環境中…</div>
@@ -364,11 +364,17 @@ $financeCatalog = $toolSubpage === 'finance' ? fengbroFinanceDefaultItems() : []
                 </label>
                 <button type="button" class="btn btn-primary" data-vm-merge><i class="fa-solid fa-scissors"></i> 開始合併</button>
             </div>
-            <label style="display:block;font-weight:700;margin-bottom:6px;">可選字幕腳本（每行一句，合併後均分時間燒錄；MP4 專用）</label>
-            <textarea class="form-control" data-vm-subtitle rows="3" placeholder="可留空&#10;第一句字幕&#10;第二句字幕" style="margin-bottom:8px;"></textarea>
+            <label class="workspace-field" for="mergeScript">字幕腳本（每行一句，或貼上 SRT 時間軸）</label>
+            <textarea class="form-control" id="mergeScript" data-vm-subtitle rows="3" placeholder="可留空&#10;第一句字幕&#10;第二句字幕" style="margin-bottom:8px;"></textarea>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
                 <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:0.86rem;">
-                    Whisper 語言
+                    字幕辨識服務
+                    <select class="form-control" data-vm-provider><option value="whisper">Whisper</option><option value="assemblyai">AssemblyAI</option></select>
+                </label>
+                <label data-vm-key-wrap hidden>AssemblyAI API 金鑰
+                    <input type="password" class="form-control" data-vm-key autocomplete="off" spellcheck="false">
+                </label>
+                <label>語言
                     <select class="form-control" data-vm-whisper-lang style="width:auto;display:inline-block;">
                         <option value="chinese">中文</option>
                         <option value="english">English</option>
@@ -377,59 +383,20 @@ $financeCatalog = $toolSubpage === 'finance' ? fengbroFinanceDefaultItems() : []
                         <option value="auto">自動</option>
                     </select>
                 </label>
-                <button type="button" class="btn btn-ghost btn-sm" data-vm-whisper><i class="fa-solid fa-microphone-lines"></i> Whisper 自動字幕（第一段；影片先 ffmpeg 抽音）</button>
-                <span data-vm-whisper-status class="tool-muted" style="font-size:0.86rem;"></span>
+                <button type="button" class="btn btn-ghost btn-sm" data-vm-whisper><i class="fa-solid fa-microphone-lines"></i> 先辨識預覽</button>
+                <label class="workspace-field">預覽音訊（選填，預設使用第一段）<input type="file" data-vm-audio accept="audio/*"></label>
+                <label data-vm-auto-wrap hidden><input type="checkbox" data-vm-auto> 合併時使用 AssemblyAI 自動辨識字幕</label>
+                <p data-vm-disclosure hidden>辨識時會將音訊傳送給 AssemblyAI。金鑰僅在此頁使用。</p>
+                <button type="button" class="btn btn-sm" data-vm-srt disabled>下載 SRT</button>
+                <span role="status" data-vm-whisper-status class="tool-muted" style="font-size:0.86rem;"></span>
             </div>
             <div data-vm-list></div>
-            <p data-vm-status class="tool-muted" style="margin-top:10px;"></p>
-            <p data-vm-error style="color:#b3392c;"></p>
+            <p role="status" data-vm-status class="tool-muted" style="margin-top:10px;"></p>
+            <p role="alert" data-vm-error style="color:#b3392c;"></p>
         </section>
-        <script src="assets/js/tool-video-merge.js" defer></script>
+        <script src="assets/js/tool-video-merge.js?v=20261209" defer></script>
     <?php elseif ($toolSubpage === 'yt-bili'): ?>
-        <section id="ytbiliTool" class="card">
-            <div style="margin-bottom:16px;">
-                <h3 class="card-title" style="margin-bottom:4px;"><i class="fa-brands fa-youtube"></i> YouTube / Bilibili 轉檔</h3>
-                <p style="color:var(--muted-text);line-height:1.6;margin:0;">
-                    伺服器端 yt-dlp + ffmpeg 轉成 MP3 或 MP4（對齊 Appwrite YoutubeBilibiliConvert）。
-                    參考 <a href="https://github.com/huang1988pioneer/YoutubeBilibiliMP4MP3Converter" target="_blank" rel="noopener">YoutubeBilibiliMP4MP3Converter</a>。
-                    YouTube 若遇驗證可貼上 Netscape cookies.txt。
-                </p>
-            </div>
-            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;border-radius:12px;border:1px solid var(--border-color);background:var(--input-bg);">
-                <span data-yb-status class="badge">檢查中</span>
-                <span data-yb-status-note class="tool-muted" style="flex:1;"></span>
-                <button type="button" class="btn btn-ghost btn-sm" data-yb-refresh>重新檢查</button>
-            </div>
-            <div class="ic-layout">
-                <div class="ic-card">
-                    <div class="ic-card-head"><span class="ic-step">1</span><strong>影片網址</strong></div>
-                    <textarea class="form-control" data-yb-urls rows="7" placeholder="每行一個網址，最多 7 個&#10;https://www.youtube.com/watch?v=…&#10;https://www.bilibili.com/video/BV…"></textarea>
-                </div>
-                <div class="ic-card">
-                    <div class="ic-card-head"><span class="ic-step">2</span><strong>輸出與 Cookies</strong></div>
-                    <label style="font-weight:700;">格式</label>
-                    <select class="form-control" data-yb-format style="margin:6px 0 12px;">
-                        <option value="mp3">MP3</option>
-                        <option value="mp4">MP4</option>
-                    </select>
-                    <div data-yb-quality-wrap style="display:none;">
-                        <label style="font-weight:700;">MP4 畫質</label>
-                        <select class="form-control" data-yb-quality style="margin:6px 0 12px;">
-                            <option value="1080p">1080p</option>
-                            <option value="720p">720p</option>
-                        </select>
-                    </div>
-                    <label style="font-weight:700;">Cookies（選填，YouTube 驗證用）</label>
-                    <textarea class="form-control" data-yb-cookies rows="5" placeholder="# Netscape HTTP Cookie File …" style="margin-top:6px;"></textarea>
-                    <button type="button" class="btn btn-primary" style="margin-top:14px;" data-yb-convert>
-                        <i class="fa-solid fa-download"></i> 開始轉檔並下載
-                    </button>
-                    <p data-yb-log class="tool-muted" style="margin-top:10px;"></p>
-                    <p data-yb-error style="color:#b3392c;"></p>
-                </div>
-            </div>
-        </section>
-        <script src="assets/js/tool-ytbili.js" defer></script>
+        <?php include fengbroRootPath('includes/converter_panel.php'); ?>
     <?php elseif ($toolSubpage === 'tube'): ?>
         <section class="card tube-overview">
             <div class="tube-overview-copy">

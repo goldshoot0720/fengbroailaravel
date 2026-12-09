@@ -4,7 +4,18 @@ require_once 'includes/security.php';
 require_once 'includes/management_tables.php';
 require_once 'includes/udemy_helpers.php';
 
-echo "<h1>鋒兄系統 - 資料庫安裝</h1>";
+?>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>資料庫安裝 · 鋒兄 AI</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/workspace.css?v=20261209">
+</head>
+<body class="workspace-status"><main><h1>鋒兄系統 · 資料庫安裝</h1>
+<?php
 echo "<pre>";
 
 // 重新安裝時清掉 schema 快取，確保之後的請求會重新檢查資料表／欄位。
@@ -433,4 +444,4 @@ try {
     echo "✗ 錯誤: " . $e->getMessage() . "\n";
 }
 
-echo "</pre>";
+echo "</pre></main></body></html>";

@@ -15,6 +15,12 @@ function mediaToolsWhich(string $name): ?string
     if (is_string($env) && $env !== '' && is_file($env)) {
         return $env;
     }
+    // A per-account install also works when the web process has a minimal PATH.
+    $home = getenv('HOME');
+    if ($home && !mediaToolsIsWindows()) {
+        $userBin = $home . '/.local/share/fengbro-media/bin/' . $name;
+        if (is_file($userBin) && is_executable($userBin)) return $userBin;
+    }
     // Common aliases
     if ($name === 'yt-dlp') {
         foreach (['YT_DLP_PATH', 'YTDLP_PATH'] as $k) {
@@ -111,7 +117,7 @@ function mediaToolsDetectPlatform(string $url): string
     try {
         $parts = parse_url($url);
         $host = strtolower((string) ($parts['host'] ?? ''));
-        if ($host === '') {
+        if ($host === '' || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true) || isset($parts['user']) || isset($parts['pass'])) {
             return 'unknown';
         }
         if (
@@ -199,66 +205,64 @@ function mediaToolsCleanupDir(string $dir): void
 /**
  * @return array{ok:bool,exitCode:int,stdout:string,stderr:string}
  */
-function mediaToolsRun(array $args, int $timeoutSec = 600, ?string $cwd = null): array
+function mediaToolsRun(array $args, int $timeoutSec = 600, ?string $cwd = null, ?callable $onOutput = null): array
 {
     if (!$args) {
         return ['ok' => false, 'exitCode' => -1, 'stdout' => '', 'stderr' => 'empty command'];
     }
 
-    $descriptors = [
-        0 => ['pipe', 'r'],
-        1 => ['pipe', 'w'],
-        2 => ['pipe', 'w'],
-    ];
-    // PHP 7.4+ array command bypasses shell (safer paths with spaces on Windows)
-    $proc = @proc_open($args, $descriptors, $pipes, $cwd ?: null, null);
-    if (!is_resource($proc)) {
-        return ['ok' => false, 'exitCode' => -1, 'stdout' => '', 'stderr' => 'proc_open failed'];
-    }
-    fclose($pipes[0]);
-    stream_set_blocking($pipes[1], false);
-    stream_set_blocking($pipes[2], false);
-    $stdout = '';
-    $stderr = '';
-    $start = time();
-    $exitCode = -1;
-    while (true) {
-        $status = proc_get_status($proc);
-        $stdout .= stream_get_contents($pipes[1]) ?: '';
-        $stderr .= stream_get_contents($pipes[2]) ?: '';
-        if (!$status['running']) {
-            $exitCode = (int) $status['exitcode'];
-            break;
+    // Regular files avoid full-pipe deadlocks on Windows. The child and reader
+    // each open their own handles so polling never changes the write position.
+    $dir = mediaToolsTempDir('fengbro_process_');
+    $descriptors = [0 => ['pipe', 'r']];
+    $readers = [];
+    $output = [1 => '', 2 => ''];
+    $proc = null;
+    try {
+        foreach ([1, 2] as $fd) {
+            $path = $dir . DIRECTORY_SEPARATOR . $fd . '.log';
+            $readers[$fd] = fopen($path, 'w+b');
+            $descriptors[$fd] = ['file', $path, 'ab'];
         }
-        if (time() - $start > $timeoutSec) {
-            proc_terminate($proc, 9);
-            $stdout .= stream_get_contents($pipes[1]) ?: '';
-            $stderr .= stream_get_contents($pipes[2]) ?: '';
-            fclose($pipes[1]);
-            fclose($pipes[2]);
-            proc_close($proc);
-            return ['ok' => false, 'exitCode' => -1, 'stdout' => $stdout, 'stderr' => $stderr . "\ntimeout after {$timeoutSec}s"];
+        $proc = @proc_open($args, $descriptors, $pipes, $cwd ?: null);
+        if (!is_resource($proc)) {
+            return ['ok' => false, 'exitCode' => -1, 'stdout' => '', 'stderr' => 'proc_open failed'];
         }
-        usleep(100000);
+        fclose($pipes[0]);
+        $start = microtime(true);
+        while (true) {
+            $status = proc_get_status($proc);
+            foreach ($readers as $fd => $reader) {
+                fseek($reader, 0, SEEK_CUR);
+                $chunk = stream_get_contents($reader);
+                if ($chunk === false || $chunk === '') continue;
+                $output[$fd] .= $chunk;
+                if ($onOutput) $onOutput($chunk);
+            }
+            if (!$status['running']) {
+                $code = (int) $status['exitcode'];
+                return ['ok' => $code === 0, 'exitCode' => $code, 'stdout' => $output[1], 'stderr' => $output[2]];
+            }
+            if (microtime(true) - $start > $timeoutSec) {
+                proc_terminate($proc, 9);
+                return ['ok' => false, 'exitCode' => -1, 'stdout' => $output[1], 'stderr' => $output[2] . "\ntimeout"];
+            }
+            usleep(100000);
+        }
+    } finally {
+        if (is_resource($proc)) proc_close($proc);
+        foreach ($readers as $reader) {
+            if (is_resource($reader)) fclose($reader);
+        }
+        mediaToolsCleanupDir($dir);
     }
-    $stdout .= stream_get_contents($pipes[1]) ?: '';
-    $stderr .= stream_get_contents($pipes[2]) ?: '';
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    proc_close($proc);
-    return [
-        'ok' => $exitCode === 0,
-        'exitCode' => $exitCode,
-        'stdout' => $stdout,
-        'stderr' => $stderr,
-    ];
 }
 
 /**
  * @param list<string> $urls
  * @return array{workDir:string,filePath:string,filename:string,mime:string,size:int,successCount:int,total:int,logs:list<string>}
  */
-function mediaToolsConvertUrls(array $urls, string $format = 'mp3', string $mp4Quality = '1080p', ?string $cookiesText = null): array
+function mediaToolsConvertUrls(array $urls, string $format = 'mp3', string $mp4Quality = '1080p', ?string $cookiesText = null, ?callable $notify = null): array
 {
     $tools = mediaToolsResolve();
     if (!$tools['available']) {
@@ -269,11 +273,10 @@ function mediaToolsConvertUrls(array $urls, string $format = 'mp3', string $mp4Q
     $mp4Quality = $mp4Quality === '720p' ? '720p' : '1080p';
     $norm = [];
     foreach ($urls as $u) {
-        $u = mediaToolsNormalizeUrl((string) $u);
-        if (!mediaToolsIsAllowedUrl($u)) {
+        if (!mediaToolsIsAllowedUrl((string) $u)) {
             throw new InvalidArgumentException('僅支援 YouTube 或 Bilibili 網址');
         }
-        $norm[] = $u;
+        $norm[] = mediaToolsNormalizeUrl((string) $u);
     }
     $norm = array_values(array_unique($norm));
     if (!$norm) {
@@ -298,9 +301,19 @@ function mediaToolsConvertUrls(array $urls, string $format = 'mp3', string $mp4Q
         }
     }
 
-    $successFiles = [];
+    $files = [];
+    $report = static function (string $chunk) use ($notify): void {
+        if (!$notify) return;
+        foreach (preg_split('/[\r\n]+/', trim($chunk), -1, PREG_SPLIT_NO_EMPTY) as $line) {
+            $notify(['type' => 'log', 'line' => $line]);
+            if (preg_match('/\[download\]\s+([\d.]+)%/', $line, $match)) {
+                $notify(['type' => 'status', 'message' => '正在下載來源串流', 'percent' => (float) $match[1]]);
+            }
+        }
+    };
     foreach ($norm as $i => $url) {
         $platform = mediaToolsDetectPlatform($url);
+        if ($notify) $notify(['type' => 'status', 'message' => sprintf('正在處理第 %d / %d 個網址', $i + 1, count($norm))]);
         $tpl = $outDir . DIRECTORY_SEPARATOR . sprintf('%02d_%%(title).80B.%%(ext)s', $i + 1);
         $args = [
             $tools['ytDlp'],
@@ -324,13 +337,14 @@ function mediaToolsConvertUrls(array $urls, string $format = 'mp3', string $mp4Q
         } else {
             $h = $mp4Quality === '720p' ? 720 : 1080;
             $args[] = '-f';
-            $args[] = "bestvideo*[height<={$h}]+bestaudio[ext=m4a]/bestaudio/best[height<={$h}]/best";
+            $args[] = "bestvideo[height<={$h}][ext=mp4]+bestaudio[ext=m4a]/best[height<={$h}][ext=mp4]/bestvideo[height<={$h}]+bestaudio/best[height<={$h}]";
             $args[] = '--merge-output-format';
             $args[] = 'mp4';
+            array_push($args, '--recode-video', 'mp4');
         }
-        $args[] = $url;
+        array_push($args, '--print', 'after_move:filepath', '--no-simulate', '--progress', '--', $url);
         $logs[] = '>>> ' . $url;
-        $run = mediaToolsRun($args, 600, $workDir);
+        $run = mediaToolsRun($args, 600, $workDir, $report);
         $logs[] = trim($run['stdout'] . "\n" . $run['stderr']);
         if (!$run['ok']) {
             // progressive fallback for youtube MP4
@@ -344,24 +358,26 @@ function mediaToolsConvertUrls(array $urls, string $format = 'mp3', string $mp4Q
                 if ($cookiesPath) {
                     array_push($argsFb, '--cookies', $cookiesPath);
                 }
-                array_push($argsFb, '-f', '18/best[ext=mp4]/best', '--merge-output-format', 'mp4', $url);
-                $run2 = mediaToolsRun($argsFb, 600, $workDir);
-                $logs[] = 'fallback: ' . trim($run2['stdout'] . "\n" . $run2['stderr']);
-                if (!$run2['ok']) {
+                array_push($argsFb, '-f', 'best[ext=mp4][height<=' . $h . ']/18', '--print', 'after_move:filepath', '--no-simulate', '--progress', '--newline', '--', $url);
+                $run = mediaToolsRun($argsFb, 600, $workDir, $report);
+                $logs[] = 'fallback: ' . trim($run['stdout'] . "\n" . $run['stderr']);
+                if (!$run['ok']) {
                     continue;
                 }
             } else {
                 continue;
             }
         }
-    }
-
-    $files = [];
-    foreach (glob($outDir . DIRECTORY_SEPARATOR . '*') ?: [] as $f) {
-        if (is_file($f) && preg_match('/\.(mp3|mp4|m4a|webm|mkv)$/i', $f)) {
-            $files[] = $f;
+        // Only yt-dlp's final, post-processed file belongs in the download.
+        foreach (preg_split('/\R/u', trim($run['stdout'])) ?: [] as $line) {
+            $file = realpath(trim($line));
+            if ($file && dirname($file) === realpath($outDir) && strtolower(pathinfo($file, PATHINFO_EXTENSION)) === $format && is_file($file)) {
+                $files[] = $file;
+                break;
+            }
         }
     }
+    if ($notify) $notify(['type' => 'status', 'message' => '打包輸出檔…']);
     sort($files);
     if (!$files) {
         mediaToolsCleanupDir($workDir);
@@ -398,23 +414,11 @@ function mediaToolsConvertUrls(array $urls, string $format = 'mp3', string $mp4Q
         }
     }
     if (!is_file($zipPath)) {
-        // fallback PureZip if available
         require_once __DIR__ . '/PureZip.php';
-        if (class_exists('PureZip')) {
-            // PureZip may have different API - skip and return first file
-        }
-        // return first file only if zip failed
-        $filePath = $files[0];
-        return [
-            'workDir' => $workDir,
-            'filePath' => $filePath,
-            'filename' => basename($filePath),
-            'mime' => preg_match('/\.mp3$/i', $filePath) ? 'audio/mpeg' : 'video/mp4',
-            'size' => (int) filesize($filePath),
-            'successCount' => $successCount,
-            'total' => count($norm),
-            'logs' => array_merge($logs, ['ZIP 不可用，僅回傳第一個檔案']),
-        ];
+        $zip = new StreamingZip();
+        $zip->beginToFile($zipPath);
+        foreach ($files as $file) $zip->addLargeFile($file, basename($file));
+        $zip->finish();
     }
 
     return [
@@ -441,8 +445,8 @@ function mediaToolsMergeClips(array $inputPaths, string $outputFormat = 'mp4'): 
         throw new RuntimeException('TOOLS_MISSING: 找不到 ffmpeg');
     }
     $paths = array_values(array_filter($inputPaths, static fn($p) => is_string($p) && is_file($p)));
-    if (count($paths) < 2) {
-        throw new InvalidArgumentException('請至少上傳 2 個片段');
+    if (!$paths) {
+        throw new InvalidArgumentException('請至少上傳 1 個片段');
     }
     if (count($paths) > 12) {
         throw new InvalidArgumentException('一次最多 12 個片段');

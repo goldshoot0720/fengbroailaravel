@@ -8,6 +8,10 @@ sort($categories);
 $docWithFile = count(array_filter($items, fn($item) => !empty($item['file'])));
 $docTotal = count($items);
 $docFillPercent = $docTotal > 0 ? (int) round($docWithFile / $docTotal * 100) : 0;
+$documentDownloadUrl = static fn(array $item): string =>
+    preg_match('~^https?://~i', (string) ($item['file'] ?? ''))
+        ? $item['file']
+        : 'document_download.php?id=' . rawurlencode((string) $item['id']);
 ?>
 
 <div class="content-header doc-header">
@@ -671,7 +675,7 @@ $docFillPercent = $docTotal > 0 ? (int) round($docWithFile / $docTotal * 100) : 
                                         title="離線快取（上限 500MB）">
                                         <i class="fa-solid fa-cloud-arrow-down"></i>
                                     </button>
-                                    <a href="<?php echo htmlspecialchars($item['file']); ?>" download="<?php
+                                    <a href="<?php echo htmlspecialchars($documentDownloadUrl($item), ENT_QUOTES); ?>" download="<?php
                                        $ext = pathinfo($item['file'], PATHINFO_EXTENSION);
                                        echo htmlspecialchars($item['name'] . ($ext ? '.' . $ext : ''), ENT_QUOTES);
                                        ?>" class="btn btn-sm btn-success">
@@ -739,7 +743,7 @@ $docFillPercent = $docTotal > 0 ? (int) round($docWithFile / $docTotal * 100) : 
                             onclick="previewDocument('<?php echo $item['id']; ?>', '<?php echo htmlspecialchars($item['file']); ?>', '<?php echo htmlspecialchars(addslashes($item['name'])); ?>')">
                             <i class="fa-solid fa-eye"></i> 預覽
                         </button>
-                        <a href="<?php echo htmlspecialchars($item['file']); ?>" download="<?php
+                        <a href="<?php echo htmlspecialchars($documentDownloadUrl($item), ENT_QUOTES); ?>" download="<?php
                            $ext = pathinfo($item['file'], PATHINFO_EXTENSION);
                            echo htmlspecialchars($item['name'] . ($ext ? '.' . $ext : ''), ENT_QUOTES);
                            ?>" class="btn btn-sm btn-success">
@@ -778,7 +782,7 @@ $docFillPercent = $docTotal > 0 ? (int) round($docWithFile / $docTotal * 100) : 
                                 style="padding: 5px 10px;">
                                 <i class="fa-solid fa-eye"></i>
                             </button>
-                            <a href="<?php echo htmlspecialchars($item['file']); ?>" download="<?php
+                            <a href="<?php echo htmlspecialchars($documentDownloadUrl($item), ENT_QUOTES); ?>" download="<?php
                                $ext = pathinfo($item['file'], PATHINFO_EXTENSION);
                                echo htmlspecialchars($item['name'] . ($ext ? '.' . $ext : ''), ENT_QUOTES);
                                ?>" class="btn btn-sm btn-success" style="padding: 5px 10px;">
@@ -1285,8 +1289,8 @@ $docFillPercent = $docTotal > 0 ? (int) round($docWithFile / $docTotal * 100) : 
         const downloadBtn = document.getElementById('previewDownloadBtn');
 
         previewTitle.textContent = title + (offline ? ' · Offline' : '');
-        downloadBtn.href = filePath;
-        downloadBtn.download = filePath.split('/').pop();
+        downloadBtn.href = offline ? src : (/^https?:\/\//i.test(filePath) ? filePath : 'document_download.php?id=' + encodeURIComponent(id));
+        downloadBtn.download = title.toLowerCase().endsWith('.' + ext) ? title : title + '.' + ext;
         downloadBtn.style.display = '';
         previewContent.innerHTML = '<div style="text-align:center;padding:50px;"><i class="fa-solid fa-spinner fa-spin fa-2x"></i><br>載入中...</div>';
         previewModal.style.display = 'flex';
@@ -1304,7 +1308,7 @@ $docFillPercent = $docTotal > 0 ? (int) round($docWithFile / $docTotal * 100) : 
                     <i class="fa-solid ${iconClass} fa-5x" style="color:${iconColor};margin-bottom:25px;"></i>
                     <h3 style="margin-bottom:15px;">${title}</h3>
                     <p style="color:#888;margin-bottom:25px;">Office 文件需要下載後使用本機軟體開啟${offline ? '（已離線快取）' : ''}</p>
-                    <a href="${filePath}" download class="btn btn-primary" style="font-size:1.1rem;padding:12px 30px;">
+                    <a href="${escapeHtml(downloadBtn.href)}" download="${escapeHtml(downloadBtn.download)}" class="btn btn-primary" style="font-size:1.1rem;padding:12px 30px;">
                         <i class="fa-solid fa-download"></i> 下載檔案
                     </a>
                 </div>
@@ -1334,7 +1338,7 @@ $docFillPercent = $docTotal > 0 ? (int) round($docWithFile / $docTotal * 100) : 
                 <div style="text-align:center;padding:50px;">
                     <i class="fa-solid fa-file fa-4x" style="color:#666;margin-bottom:20px;"></i>
                     <p>此檔案類型不支援預覽</p>
-                    <a href="${filePath}" download class="btn btn-primary">
+                    <a href="${escapeHtml(downloadBtn.href)}" download="${escapeHtml(downloadBtn.download)}" class="btn btn-primary">
                         <i class="fa-solid fa-download"></i> 下載檔案
                     </a>
                 </div>

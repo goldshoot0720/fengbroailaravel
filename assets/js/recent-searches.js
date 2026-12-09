@@ -1,7 +1,8 @@
 (function () {
     'use strict';
-    const page = new URLSearchParams(location.search).get('page') || 'home';
-    const key = 'fengbro_recent_searches_' + page;
+    const params = new URLSearchParams(location.search);
+    const page = params.get('page') || 'home';
+    const key = 'fengbro_recent_searches_' + (params.get('tool') === 'news' ? 'tools_news' : page);
     const inputs = Array.from(document.querySelectorAll('input[type="search"], input[id*="search" i]'));
     if (!inputs.length) return;
 
@@ -50,6 +51,7 @@
                 (items.length ? '<button type="button" class="recent-search-clear">\u6e05\u9664</button>' : '');
             box.querySelectorAll('.recent-search-chip').forEach(btn => btn.onclick = function () {
                 input.value = btn.textContent; dispatch(input); input.focus();
+                if (form.hasAttribute('data-news-search-form')) form.requestSubmit();
             });
             const clear = box.querySelector('.recent-search-clear');
             if (clear) clear.onclick = function () { write([]); input.value = ''; dispatch(input); render(); };

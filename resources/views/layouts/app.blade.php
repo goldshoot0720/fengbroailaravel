@@ -52,6 +52,7 @@
         <link rel="stylesheet" href="assets/css/routine.css?v=20261127">
         <script defer src="assets/js/routine.js?v=20261127"></script>
     @endif
+    <link rel="stylesheet" href="assets/css/workspace.css?v=20261209">
     <script src="assets/js/security.js?v=20260907b"></script>
     <script src="assets/js/ux-boost.js?v=20261125"></script>
     <script src="assets/js/optimistic-ui.js?v=20261011softnav1"></script>

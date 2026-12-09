@@ -1,0 +1,122 @@
+/* Shared rhythm for the existing paper-and-clay workspace. */
+:root {
+    --workspace-gap: clamp(.85rem, 1.7vw, 1.5rem);
+    --workspace-inset: clamp(1rem, 2.2vw, 2rem);
+    --workspace-radius: .875rem;
+    --workspace-control: .55rem;
+}
+#mainContent { min-inline-size: 0; }
+#mainContent :is(.content-header, .routine-header) {
+    border: 0;
+    border-block-end: 2px solid var(--accent-strong);
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    padding: .5rem 0 var(--workspace-gap);
+    margin: 0 0 var(--workspace-gap);
+    gap: var(--workspace-gap);
+    min-inline-size: 0;
+}
+#mainContent :is(.content-header, .routine-header) h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 3vw, 2.6rem);
+    line-height: 1.18;
+    font-weight: 600;
+    color: var(--header-color);
+    overflow-wrap: anywhere;
+}
+#mainContent :is(.sp-hero, .pc-hero) { color: var(--text-color); }
+#mainContent :is(.sp-hero, .pc-hero)::before { content: none; }
+#mainContent :is(.sp-hero, .pc-hero) :is(p, span, .sp-hero-meta, .pc-hero-meta) { color: var(--muted-text); }
+#mainContent .content-body {
+    padding: var(--workspace-inset);
+    border-radius: var(--workspace-radius);
+    box-shadow: none;
+}
+#mainContent :is(.card, .home-panel, .routine-panel) {
+    min-inline-size: 0;
+    border-radius: var(--workspace-radius);
+    padding: var(--workspace-inset);
+    box-shadow: none;
+}
+#mainContent .card-title { font-size: 1.1rem; line-height: 1.45; }
+#mainContent :is(.btn, .form-control, .tools-subnav-link) {
+    border-radius: var(--workspace-control);
+    max-inline-size: 100%;
+}
+#mainContent :is(.btn, .form-control) { min-block-size: 2.6rem; }
+#mainContent .btn-sm { min-block-size: 2.1rem; }
+#mainContent :is(.form-control, .table) { font-variant-numeric: tabular-nums; }
+#mainContent .table th { background: var(--table-header-bg); color: var(--header-color); }
+#mainContent .table :is(th, td) { border-color: var(--border-color); }
+#mainContent .tools-subnav {
+    display: flex; flex-wrap: wrap; gap: .4rem;
+    padding: 0 0 var(--workspace-gap);
+    border-bottom: 1px solid var(--border-color);
+}
+#mainContent .tools-subnav-link { background: var(--surface-2); color: var(--text-color); }
+#mainContent .tools-subnav-link.active { background: var(--accent-strong); color: var(--accent-contrast); }
+.workspace-fields { display: grid; gap: 1rem; }
+.workspace-fields [hidden] { display: none !important; }
+.workspace-row { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.workspace-field { display: grid; gap: .4rem; min-width: 0; font-weight: 600; }
+.workspace-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--workspace-inset); }
+.workspace-columns > * { min-width: 0; }
+.workspace-fields details { border-block-start: 1px solid var(--border-color); padding-block: .7rem; }
+.workspace-fields summary { cursor: pointer; font-weight: 650; padding-block: .3rem; }
+.workspace-fields progress { width: 100%; accent-color: var(--accent-strong); }
+.workspace-fields pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow-y: auto; }
+.workspace-history { list-style: none; }
+.workspace-history li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-block: .45rem; }
+.workspace-history a { flex: 1 1 14rem; overflow-wrap: anywhere; }
+.workspace-error { color: var(--danger); white-space: pre-wrap; overflow-wrap: anywhere; }
+.workspace-muted { color: var(--muted-text); }
+.workspace-fields [aria-pressed="true"] { background: var(--accent-strong); color: var(--accent-contrast); }
+.news-title-field { flex: 1 1 16rem; min-width: 0; position: relative; display: grid; }
+.news-title-field input, .news-title-hint { grid-area: 1 / 1; }
+.news-title-hint { align-self: center; pointer-events: none; padding: .65rem .85rem; font-size: .88rem; line-height: 1.45; color: var(--muted-text); }
+.news-title-field input:not(:placeholder-shown) + .news-title-hint { visibility: hidden; }
+.news-title-field input { min-height: 100%; }
+@media (min-width: 769px) {
+    #mainContent > :is(div, section):not([id*="Modal"]):not(.modal) { max-inline-size: 88rem; margin-inline: auto; }
+}
+@media (max-width: 768px) {
+    .workspace-columns { grid-template-columns: minmax(0, 1fr); }
+    #mainContent :is(.btn-sm, .tools-subnav-link, .workspace-fields summary) { min-block-size: 2.75rem; }
+    #mainContent .content-body { padding-inline: 1rem; }
+    #mainContent .tools-subnav { flex-wrap: nowrap; overflow-x: auto; padding-block: .25rem .7rem; }
+    #mainContent .tools-subnav-link { flex: 0 0 auto; }
+}
+
+/* Keep album covers and playback controls distinct within the shared page header. */
+#mainContent :is(.sp-hero-art, .pc-hero-art) {
+    width: clamp(4rem, 9vw, 7rem);
+    height: auto;
+    aspect-ratio: 1;
+    box-shadow: none;
+    border: 1px solid var(--border-color);
+    background: var(--surface-2);
+}
+#mainContent :is(.sp-hero-art-empty, .pc-hero-art-empty) { background: var(--surface-2); color: var(--accent-strong); }
+#mainContent :is(.sp-hero-text, .pc-hero-text) { min-width: min(14rem, 100%); }
+body[data-page="subscription"] #mainContent .action-buttons-bar {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: .5rem;
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+}
+@media (max-width: 600px) {
+    body[data-page="subscription"] #mainContent .action-buttons-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    body[data-page="subscription"] #mainContent .action-buttons-bar .btn {
+        white-space: normal !important;
+    }
+}
+
+.workspace-status { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1rem; }
+.workspace-status main { width: min(100%, 36rem); min-inline-size: 0; padding: var(--workspace-inset); border-block-start: 3px solid var(--accent-strong); background: var(--card-bg); }
+.workspace-status h1 { font-family: var(--font-display); color: var(--header-color); }
+.workspace-status p, .workspace-status pre { margin-block: 1rem; color: var(--muted-text); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -26,6 +26,43 @@
     /** @type {File[]} */
     let files = [];
     let busy = false;
+    let serverReady = false;
+    const provider = root.querySelector('[data-vm-provider]');
+    const key = root.querySelector('[data-vm-key]');
+    const automatic = root.querySelector('[data-vm-auto]');
+    const audio = root.querySelector('[data-vm-audio]');
+    const srtButton = root.querySelector('[data-vm-srt]');
+    const isSrt = text => /\d{2}:\d{2}:\d{2}[,.]\d{3} --> /.test(text);
+    function syncControls() {
+      const cloud = provider.value === 'assemblyai';
+      root.querySelector('[data-vm-key-wrap]').hidden = !cloud;
+      root.querySelector('[data-vm-disclosure]').hidden = !cloud;
+      root.querySelector('[data-vm-auto-wrap]').hidden = !cloud || els.format.value !== 'mp4';
+      for (const el of root.querySelectorAll('button,input,select,textarea')) el.disabled = busy;
+      els.merge.disabled = busy || !serverReady || !files.length ||
+        (cloud && automatic.checked && els.format.value === 'mp4' && !key.value.trim());
+      els.whisper.disabled = busy || (!files.length && !audio.files.length) || (cloud && !key.value.trim());
+      srtButton.disabled = busy || !isSrt(els.subtitle.value);
+    }
+    function saveBlob(blob, name) {
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    const lifetime = new AbortController();
+    window.addEventListener('pagehide', event => { if (!event.persisted) lifetime.abort(); }, { once: true });
+    async function recognize(file) {
+      const { processMedia } = await import('./browser-media.js');
+      const { recognizeSubtitles } = await import('./assembly-subtitles.js');
+      els.whisperStatus.textContent = '正在擷取音軌…';
+      const mp3 = await processMedia(file, { signal: lifetime.signal });
+      return recognizeSubtitles(mp3, key.value, els.whisperLang.value, lifetime.signal, message => els.whisperStatus.textContent = message);
+    }
+    for (const el of [provider, key, audio, automatic, els.format, els.subtitle]) el.addEventListener('input', syncControls);
+    srtButton.onclick = () => saveBlob(new Blob([els.subtitle.value], { type: 'application/x-subrip;charset=utf-8' }), 'subtitles.srt');
 
     function setError(m) {
       if (els.error) els.error.textContent = m || '';
@@ -35,9 +72,10 @@
     }
 
     function render() {
+      syncControls();
       if (!els.list) return;
       if (!files.length) {
-        els.list.innerHTML = '<p class="tool-muted">尚未選擇片段。請依播放順序選取 2～12 個影片。</p>';
+        els.list.innerHTML = '<p class="tool-muted">尚未選擇片段。請依播放順序選取 1～12 個影片。</p>';
         return;
       }
       els.list.innerHTML = files
@@ -83,7 +121,8 @@
           els.env.classList.toggle('is-ready', !!data.ffmpeg);
           els.env.classList.toggle('is-missing', !data.ffmpeg);
         }
-        if (els.merge) els.merge.disabled = !data.ffmpeg;
+        serverReady = !!data.ffmpeg;
+        syncControls();
       } catch (e) {
         if (els.env) {
           els.env.textContent = '無法檢查環境';
@@ -102,19 +141,21 @@
 
     async function merge() {
       if (busy) return;
-      if (files.length < 2) {
-        setError('請至少選擇 2 個片段');
+      if (!files.length) {
+        setError('請至少選擇 1 個片段');
         return;
       }
       busy = true;
       setError('');
       setStatus('合併中，請稍候…');
-      if (els.merge) els.merge.disabled = true;
+      syncControls();
       try {
         const fd = new FormData();
         files.forEach((f) => fd.append('clips[]', f, f.name));
         fd.append('format', els.format ? els.format.value : 'mp4');
-        if (els.subtitle && els.subtitle.value.trim()) {
+        const autoSrt = provider.value === 'assemblyai' && automatic.checked && els.format.value === 'mp4';
+        const timed = isSrt(els.subtitle.value);
+        if (!autoSrt && !timed && els.subtitle.value.trim()) {
           fd.append('subtitle', els.subtitle.value.trim());
         }
         const res = await fetch('media_tools_api.php?action=video_merge', { method: 'POST', body: fd });
@@ -127,23 +168,23 @@
           }
           throw new Error(err);
         }
-        const blob = await res.blob();
-        let filename = 'merged.mp4';
-        const disp = res.headers.get('content-disposition') || '';
-        const m = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i.exec(disp);
-        if (m) filename = decodeURIComponent((m[1] || m[2] || filename).trim());
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = filename;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        let blob = await res.blob();
+        const name = res.headers.get('x-fengbro-filename');
+        const filename = name ? decodeURIComponent(name) : 'merged.' + els.format.value;
+        if (autoSrt) els.subtitle.value = await recognize(blob);
+        if ((autoSrt || timed) && els.format.value === 'mp4') {
+          setStatus('正在嵌入字幕軌…');
+          const { processMedia } = await import('./browser-media.js');
+          blob = await processMedia(blob, { srt: els.subtitle.value, signal: lifetime.signal });
+        }
+        saveBlob(blob, filename);
         setStatus('完成，已下載 ' + filename);
       } catch (e) {
         setError(e.message || '合併失敗');
         setStatus('');
       } finally {
         busy = false;
-        checkEnv();
+        syncControls();
       }
     }
 
@@ -228,14 +269,20 @@
     }
 
     async function runWhisper() {
-      if (!files.length) {
-        setError('請先選擇至少一個片段');
+      if (busy || (!files.length && !audio.files.length)) {
+        setError('請先選擇至少一個片段或預覽音訊');
         return;
       }
-      const file = files[0];
-      if (els.whisper) els.whisper.disabled = true;
+      const file = audio.files[0] || files[0];
+      busy = true;
+      syncControls();
       setError('');
       try {
+        if (provider.value === 'assemblyai') {
+          els.subtitle.value = await recognize(file);
+          els.whisperStatus.textContent = '字幕已就緒，可編輯或下載 SRT。';
+          return;
+        }
         if (els.whisperStatus) els.whisperStatus.textContent = '準備音訊…';
         const mono = await fileToMono16k(file);
         if (els.whisperStatus) els.whisperStatus.textContent = '載入 Whisper tiny（首次較久）…';
@@ -274,7 +321,8 @@
         setError(e.message || 'Whisper 失敗');
         if (els.whisperStatus) els.whisperStatus.textContent = '';
       } finally {
-        if (els.whisper) els.whisper.disabled = false;
+        busy = false;
+        syncControls();
       }
     }
 

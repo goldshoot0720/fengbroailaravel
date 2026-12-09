@@ -12,7 +12,7 @@ $key = strtolower((string) ($_GET['service'] ?? 'autosign'));
 $service = $services[$key] ?? $services['autosign'];
 $pageTitle = $service[0];
 ?>
-<div class="content-header"><div class="page-intro"><span class="eyebrow">Service information</span><h1><?php echo htmlspecialchars($service[0]); ?></h1><p><?php echo htmlspecialchars($service[2]); ?></p></div></div>
+<div class="content-header"><div class="page-intro"><h1><?php echo htmlspecialchars($service[0]); ?></h1><p><?php echo htmlspecialchars($service[2]); ?></p></div></div>
 <div class="content-body">
     <a class="btn btn-sm btn-ghost" href="index.php?page=about"><i class="fa-solid fa-arrow-left"></i> &#22238;&#21040;&#38364;&#26044;</a>
     <section class="card service-info-card">

@@ -104,6 +104,19 @@ if ($action === 'status') {
 }
 
 if ($action === 'ytbili_convert') {
+    $notify = null;
+    if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/x-ndjson')) {
+        session_write_close();
+        header('Content-Type: application/x-ndjson; charset=utf-8');
+        header('Cache-Control: no-store');
+        header('X-Accel-Buffering: no');
+        while (ob_get_level() > 0) ob_end_clean();
+        $notify = static function (array $event): void {
+            echo json_encode($event, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
+            flush();
+        };
+        $notify(['type' => 'status', 'message' => '準備轉檔…']);
+    }
     try {
         $urls = [];
         $format = 'mp3';
@@ -133,10 +146,31 @@ if ($action === 'ytbili_convert') {
         }
 
         $urls = array_values(array_filter(array_map(static fn($u) => trim((string) $u), (array) $urls)));
-        $result = mediaToolsConvertUrls($urls, (string) $format, (string) $mp4Quality, $cookies);
+        $result = mediaToolsConvertUrls($urls, (string) $format, (string) $mp4Quality, $cookies, $notify);
+        if ($notify) {
+            try {
+                $file = fopen($result['filePath'], 'rb');
+                if (!$file) throw new RuntimeException('無法開啟轉檔結果');
+                $notify(['type' => 'file_start', 'filename' => $result['filename'], 'size' => $result['size'], 'success' => $result['successCount'], 'total' => $result['total']]);
+                while (!feof($file)) {
+                    $bytes = fread($file, 96 * 1024);
+                    if ($bytes === false) throw new RuntimeException('輸出檔讀取失敗');
+                    if ($bytes !== '') $notify(['type' => 'file_chunk', 'data' => base64_encode($bytes)]);
+                }
+                fclose($file);
+                $notify(['type' => 'done']);
+            } finally {
+                mediaToolsCleanupDir($result['workDir']);
+            }
+            exit;
+        }
         mediaToolsSendFile($result);
     } catch (Throwable $e) {
         $msg = $e->getMessage();
+        if ($notify) {
+            $notify(['type' => 'error', 'message' => $msg]);
+            exit;
+        }
         $code = str_starts_with($msg, 'TOOLS_MISSING') ? 503 : 500;
         if ($e instanceof InvalidArgumentException) {
             $code = 400;
@@ -152,7 +186,7 @@ if ($action === 'ytbili_convert') {
 if ($action === 'video_merge') {
     try {
         if (empty($_FILES['clips'])) {
-            mediaToolsJson(['success' => false, 'error' => '請上傳至少 2 個影片片段（欄位 clips[]）'], 400);
+            mediaToolsJson(['success' => false, 'error' => '請上傳至少 1 個影片片段（欄位 clips[]）'], 400);
         }
         $files = $_FILES['clips'];
         $paths = [];
@@ -178,9 +212,9 @@ if ($action === 'video_merge') {
             }
             $paths[] = $dest;
         }
-        if (count($paths) < 2) {
+        if (!$paths) {
             mediaToolsCleanupDir($staging);
-            mediaToolsJson(['success' => false, 'error' => '有效片段不足 2 個'], 400);
+            mediaToolsJson(['success' => false, 'error' => '沒有有效片段'], 400);
         }
         $format = $_POST['format'] ?? 'mp4';
         $result = mediaToolsMergeClips($paths, (string) $format);
@@ -200,6 +234,7 @@ if ($action === 'video_merge') {
         mediaToolsCleanupDir($staging);
         mediaToolsSendFile($result);
     } catch (Throwable $e) {
+        if (isset($staging)) mediaToolsCleanupDir($staging);
         $msg = $e->getMessage();
         $code = str_starts_with($msg, 'TOOLS_MISSING') ? 503 : 500;
         if ($e instanceof InvalidArgumentException) {

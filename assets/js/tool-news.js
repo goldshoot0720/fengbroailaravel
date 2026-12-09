@@ -5,7 +5,6 @@
   'use strict';
 
   const SITES_KEY = 'fengbro.tools.news.sites';
-  const QUERY_KEY = 'fengbro.tools.news.query';
 
   function escapeHtml(v) {
     return String(v == null ? '' : v)
@@ -415,10 +414,9 @@
       if (busy) return;
       const query = (els.query && els.query.value.trim()) || '';
       if (!query) {
-        setError('請輸入關鍵字');
+        setError('請輸入文章標題關鍵字');
         return;
       }
-      localStorage.setItem(QUERY_KEY, query);
       busy = true;
       setError('');
       setStatus('搜尋中（多來源，可能需十數秒）…');
@@ -544,10 +542,9 @@
 
     root.addEventListener('click', (ev) => {
       const t = ev.target.closest(
-        '[data-news-search], [data-news-lock-all], [data-news-unlock-all], [data-news-reset-sites], [data-bento-focus], [data-bento-refresh], [data-news-pop-refresh]'
+        '[data-news-lock-all], [data-news-unlock-all], [data-news-reset-sites], [data-bento-focus], [data-bento-refresh], [data-news-pop-refresh]'
       );
       if (!t) return;
-      if (t.hasAttribute('data-news-search')) search();
       if (t.hasAttribute('data-news-lock-all')) {
         sites = sites.map((s) => ({ ...s, locked: true }));
         saveSites(sites);
@@ -577,10 +574,6 @@
         e.stopPropagation();
         search();
       });
-    }
-    if (els.query) {
-      const saved = localStorage.getItem(QUERY_KEY);
-      if (saved) els.query.value = saved;
     }
 
     loadDefaults().then(() => {

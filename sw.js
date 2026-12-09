@@ -1,7 +1,7 @@
 // Service Worker for 鋒兄AI Laravel PWA
 // v2.0 - 支援背景定期同步、推播通知
 
-const CACHE_NAME = 'fengxiong-ai-v4-static-only';
+const CACHE_NAME = 'fengxiong-ai-v5-workspace';
 
 // ── 安裝：快取核心頁面 ──────────────────────────────────────────────────────
 self.addEventListener('install', function (event) {
@@ -9,7 +9,9 @@ self.addEventListener('install', function (event) {
     event.waitUntil(
         caches.open(CACHE_NAME).then(function (cache) {
             return cache.addAll([
+                'offline.html',
                 'assets/css/style.css',
+                'assets/css/workspace.css?v=20261209',
                 'assets/js/main.js',
                 'assets/js/security.js'
             ]).catch(function () { });
@@ -41,7 +43,14 @@ self.addEventListener('fetch', function (event) {
     // 跳過 uploads/ 媒體檔案（音樂、影片、圖片等），讓瀏覽器直接處理 Range Request
     var url = event.request.url;
     // Never persist authenticated pages or API responses in Cache Storage.
-    if (url.includes('.php') || event.request.mode === 'navigate') return;
+    if (event.request.mode === 'navigate') {
+        event.respondWith(fetch(event.request).catch(async function () {
+            return await caches.match(new URL('offline.html', self.registration.scope).href)
+                || new Response('目前離線', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        }));
+        return;
+    }
+    if (url.includes('.php')) return;
     if (url.includes('/uploads/')) return;
     if (url.endsWith('/manifest.json') || url.includes('/manifest.json?')) return;
     // 跳過 Range Request（音樂串流）

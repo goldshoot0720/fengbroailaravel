@@ -1,5 +1,11 @@
 # 功能對齊清單（fengbroaiappwrite → fengbroailaravel）
 
+### 2026-12-09 工作區、下載與字幕
+
+對照 [Appwrite 94a5797](https://github.com/goldshoot0720/fengbroaiappwrite/commit/94a5797)。Laravel 工作區沿用陶土與暖紙色，統一標題、頁寬、間距和操作按鈕。文件的本機附件透過下載端點傳送，離線與找不到頁面時也提供返回操作。
+
+影音轉檔可切換 1、3、7 組網址，從本機紀錄填回指定欄位，並查看來源與檔案接收進度。本機影音可在瀏覽器轉成 MP3。影片合併支援 Whisper 與 AssemblyAI 字幕，後者可預覽、辨識完整音軌、下載 SRT 及嵌入 MP4 字幕軌。AssemblyAI 需要使用者在頁面上提供金鑰。新聞標題欄每次開啟時留白，已搜尋的詞可從紀錄重新查詢。
+
 ### 2026-11-27 鋒兄購物清單
 
 對照 [Appwrite 購物清單](https://github.com/goldshoot0720/fengbroaiappwrite/blob/6c6c899f65808c4cdafd48292d8ef617d51e5966/components/modules/ShoppingListManagement.tsx)。手機與平板用卡片，寬版用欄位清單。兩種版面共用新增、編輯與複製表單，可選擇裝置照片或貼上圖片網址，並套用既有商品名稱、商店與取貨方式。
