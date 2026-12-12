@@ -8,6 +8,7 @@ $showFull = !empty($homeInitialFullView);
 $pdo = getConnection();
 fengbroEnsureSoftDeleteColumn($pdo, 'subscription');
 $homeAlerts = notifBuildUnifiedDashboardAlerts($pdo);
+$reminderCount = array_sum(array_map('count', $homeAlerts));
 $shortcuts = [
     ['subscription', 'fa-credit-card', '訂閱管理', '續訂與付款日期'],
     ['food', 'fa-boxes-stacked', '食品庫存', '數量與保存期限'],
@@ -27,27 +28,36 @@ $reminderGroups = [
 ?>
 <div class="home-workspace" data-initial-view="<?= $showFull ? 'full' : 'compact' ?>">
     <div class="content-header home-header">
-        <div>
+        <?php require __DIR__ . '/partials/home-landscape.php'; ?>
+        <div class="home-intro">
             <time datetime="<?= $nowTaipei->format('Y-m-d') ?>"><?= $nowTaipei->format('Y 年 n 月 j 日') ?> 星期<?= $weekdays[$nowTaipei->format('w')] ?></time>
             <h1>我的工作台</h1>
         </div>
         <nav class="home-view-toggle" aria-label="首頁顯示模式">
-            <a href="index.php?page=home" data-home-view="compact" <?= $showFull ? '' : 'aria-current="page"' ?>>精簡首頁</a>
-            <a href="index.php?page=dashboard" data-home-view="full" <?= $showFull ? 'aria-current="page"' : '' ?>>完整儀表</a>
+            <a href="index.php?page=home" data-home-view="compact" <?= $showFull ? '' : 'aria-current="page"' ?>><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>精簡首頁</a>
+            <a href="index.php?page=dashboard" data-home-view="full" <?= $showFull ? 'aria-current="page"' : '' ?>><i class="fa-solid fa-chart-simple" aria-hidden="true"></i>完整儀表</a>
         </nav>
     </div>
 
     <?php if ($hour < 7): ?>
-        <p class="home-sleep-warning<?= $hour >= 3 ? ' is-late' : '' ?>" role="alert"><i class="fa-solid fa-moon" aria-hidden="true"></i> 請入睡</p>
+        <p class="home-sleep-warning<?= $hour >= 3 ? ' is-late' : '' ?>" role="alert"><i class="fa-solid fa-moon" aria-hidden="true"></i> 夜深了，記得休息。</p>
     <?php endif; ?>
 
     <div id="homeViewCompact" <?= $showFull ? 'hidden' : '' ?>>
+        <?php if ($reminderCount): ?>
+            <a class="home-jump" href="#homeRemindersTitle">查看 <?= $reminderCount ?> 則近期提醒</a>
+        <?php endif; ?>
         <div class="home-panels">
             <nav class="home-panel" aria-labelledby="homeShortcutsTitle">
-                <h2 id="homeShortcutsTitle">常用功能</h2>
+                <div class="home-section-head">
+                    <h2 id="homeShortcutsTitle">常用功能</h2>
+                    <button type="button" data-module-picker hidden>
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> 搜尋全部功能
+                    </button>
+                </div>
                 <div class="home-shortcuts">
                     <?php foreach ($shortcuts as [$target, $icon, $label, $hint]): ?>
-                        <a class="home-shortcut" href="index.php?page=<?= $target ?>">
+                        <a class="home-shortcut" data-target="<?= $target ?>" href="index.php?page=<?= $target ?>">
                             <i class="home-shortcut-icon fa-solid <?= $icon ?>" aria-hidden="true"></i>
                             <span><strong><?= $label ?></strong><small><?= $hint ?></small></span>
                         </a>
@@ -55,30 +65,33 @@ $reminderGroups = [
                 </div>
             </nav>
             <section class="home-panel home-reminders" aria-labelledby="homeRemindersTitle">
-                <h2 id="homeRemindersTitle">近期提醒</h2>
-                <?php if (!array_filter($homeAlerts)): ?>
-                    <p class="home-empty"><i class="fa-regular fa-circle-check" aria-hidden="true"></i> 目前沒有待處理的提醒</p>
+                <div class="home-section-head">
+                    <h2 id="homeRemindersTitle" tabindex="-1"><i class="fa-regular fa-bell" aria-hidden="true"></i> 近期提醒</h2>
+                    <span><?= $reminderCount ?> 則</span>
+                </div>
+                <?php if (!$reminderCount): ?>
+                    <div class="home-empty">
+                        <i class="fa-solid fa-check" aria-hidden="true"></i>
+                        <strong>目前沒有待處理的提醒</strong>
+                        <small>到期日和預計購買日接近時，會顯示在這裡。</small>
+                    </div>
                 <?php else: ?>
-                    <ul>
-                        <?php foreach ($reminderGroups as $key => [$target, $label]): ?>
-                            <?php
-                            $items = $homeAlerts[$key];
-                            if (!$items) continue;
-                            $first = $items[0];
-                            $date = $first['date'] ?? $first['expiryDate'] ?? '';
-                            ?>
-                            <li><a href="index.php?page=<?= $target ?>">
-                                <span>
-                                    <strong><?= $label ?></strong>
-                                    <small><?= htmlspecialchars((string) $first['name']) ?>
-                                        <?php if ($date !== ''): ?> <time><?= htmlspecialchars($date) ?></time><?php endif; ?>
-                                        <?php if (count($items) > 1): ?> 等 <?= count($items) ?> 則提醒<?php endif; ?>
-                                    </small>
-                                </span>
-                                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                            </a></li>
-                        <?php endforeach; ?>
-                    </ul>
+                    <?php foreach ($reminderGroups as $key => [$target, $label]): ?>
+                        <?php $items = $homeAlerts[$key]; if (!$items) continue; ?>
+                        <details class="home-group" <?= $key === 'expiredFoods' ? 'data-expired' : '' ?> open>
+                            <summary><?= $label ?>（<?= count($items) ?>）</summary>
+                            <ul>
+                                <?php foreach ($items as $item): ?>
+                                    <?php $date = $item['date'] ?? $item['expiryDate'] ?? ''; ?>
+                                    <li><a href="index.php?page=<?= $target ?>">
+                                        <span><?= htmlspecialchars((string) $item['name']) ?></span>
+                                        <?php if ($date !== ''): ?><time><?= htmlspecialchars($date) ?></time><?php endif; ?>
+                                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                    </a></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </details>
+                    <?php endforeach; ?>
                 <?php endif; ?>
             </section>
         </div>

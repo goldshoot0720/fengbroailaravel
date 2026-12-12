@@ -27,10 +27,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261127">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261213">
     <link rel="stylesheet" href="assets/css/inline-edit.css?v=20261124hallmark1">
     <?php if (($page ?? '') === 'home'): ?>
-        <link rel="stylesheet" href="assets/css/home.css?v=20261127">
+        <link rel="stylesheet" href="assets/css/home.css?v=20261213">
     <?php endif; ?>
     <?php if (($page ?? '') === 'shoppinglist'): ?>
         <link rel="stylesheet" href="assets/css/shoppinglist.css?v=20261127">
@@ -46,7 +46,7 @@
     <script src="assets/js/security.js?v=20260907b"></script>
     <script src="assets/js/ux-boost.js?v=20261125"></script>
     <script src="assets/js/optimistic-ui.js?v=20261011softnav1"></script>
-    <script src="assets/js/soft-nav.js?v=20261125"></script>
+    <script src="assets/js/soft-nav.js?v=20261213"></script>
 </head>
 
 <body data-page="<?php echo htmlspecialchars($page ?? '', ENT_QUOTES, 'UTF-8'); ?>" data-tool="<?php echo htmlspecialchars($bodyDataTool ?? '', ENT_QUOTES, 'UTF-8'); ?>">

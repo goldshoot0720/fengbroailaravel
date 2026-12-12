@@ -148,6 +148,23 @@ class FengbroPagesTest extends TestCase
             ->assertSee('data-dashboard>', false);
     }
 
+    public function test_home_lists_each_reminder_and_escapes_item_names(): void
+    {
+        $today = DB::selectOne("SELECT date('now') AS due")->due;
+        DB::table('food')->insert([
+            ['id' => 'one', 'name' => '鮮奶', 'todate' => $today],
+            ['id' => 'two', 'name' => '優格 <原味>', 'todate' => $today],
+        ]);
+
+        $this->get('/index.php?page=home')
+            ->assertOk()
+            ->assertSeeText('查看 2 則近期提醒')
+            ->assertSeeText('食品即將到期（2）')
+            ->assertSeeText('鮮奶')
+            ->assertSee('優格 &lt;原味&gt;', false)
+            ->assertDontSeeText('目前沒有待處理的提醒');
+    }
+
     public function test_page_writes_show_up_on_the_next_read(): void
     {
         $rows = [

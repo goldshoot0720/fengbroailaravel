@@ -328,7 +328,7 @@
             var open = sg.classList.contains('is-open');
             lg.classList.toggle('is-open', open);
             var toggle = lg.querySelector('.menu-group-toggle');
-            if (toggle) toggle.setAttribute('aria-expanded', String(open));
+            if (toggle) toggle.setAttribute('aria-expanded', String(window.innerWidth > 768 ? lg.classList.contains('is-hover') : open));
         }
 
         var liveName = document.querySelector('.m-appbar-name');

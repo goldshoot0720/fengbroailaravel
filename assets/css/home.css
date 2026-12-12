@@ -1,5 +1,6 @@
 /* Hallmark · redesign: 鋒兄工作台 · scope: app · theme: existing clay paper · 2026-11-27 */
 /* The shortcut index and the dated reminder column carry the page. */
+/* waive 80: The local landscape mirrors the selected day/night palette without loading a remote image. */
 :root { --home-heading: 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; }
 .home-workspace {
     max-width: 1440px;
@@ -162,3 +163,169 @@
 @media (max-width: 380px) {
     .home-shortcut .home-shortcut-icon { display: none; }
 }
+
+/* 日出與暮色 */
+:root {
+    --home-link: #984221;
+    --sky: #f8e9d7;
+    --sun: #f48c5c;
+    --ridge: #efc59f;
+    --hills: #bd9581;
+    --lake: #ffdeac;
+    --light: #fffae6;
+    --forest: #587776;
+    --pine: #214c4a;
+    --home-green: #23675e;
+    --home-blue: #385f98;
+    --home-gold: #925719;
+}
+:root[data-theme="dark"] {
+    --home-link: var(--accent-strong);
+    --sky: #202e3b;
+    --sun: #ffe4b0;
+    --ridge: #53667d;
+    --hills: #394f69;
+    --lake: #48617a;
+    --light: #abbfd0;
+    --forest: #203948;
+    --pine: #10232f;
+    --home-green: #86d5c5;
+    --home-blue: #a6c8fc;
+    --home-gold: #f8c582;
+}
+#mainContent .home-workspace .home-header {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 20px 12px;
+    padding: clamp(24px, 3vw, 44px);
+    border: none;
+    border-radius: 20px;
+    background: var(--sky);
+}
+.home-landscape {
+    position: absolute;
+    z-index: -1;
+    right: 0;
+    bottom: 0;
+    width: min(80%, 950px);
+    height: auto;
+    max-height: 100%;
+    pointer-events: none;
+}
+.home-intro { width: 100%; }
+.home-intro time { color: var(--text-color); margin-bottom: 8px; }
+.home-view-toggle { background: var(--card-bg); border-radius: 16px; }
+.home-view-toggle a { display: flex; gap: 8px; color: var(--text-color); padding-inline: 16px; }
+.home-view-toggle a[aria-current] { color: var(--accent-contrast); background: var(--accent-strong); }
+.home-header .content-header-actions { margin: 0; }
+#mainContent .home-workspace .home-header .header-refresh-btn {
+    background: var(--card-bg);
+    min-height: 44px;
+    border-radius: 12px;
+    color: var(--text-color);
+}
+#mainContent .home-workspace .home-header .header-refresh-btn:hover { border-color: var(--accent-strong); }
+.home-sleep-warning { background: none; border: none; margin: 0; padding: 0 4px 12px; font-size: .9rem; }
+.home-panels { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: var(--workspace-gap); }
+#mainContent .home-panels > nav { padding: 0; }
+.home-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: 16px;
+}
+.home-section-head h2 { padding: 0; border: none; }
+.home-section-head button {
+    border: none;
+    background: none;
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+    min-height: 44px;
+    color: var(--home-link);
+    cursor: pointer;
+}
+.home-section-head button:hover { text-decoration: underline; }
+.home-section-head span, .home-group time { color: var(--muted-text); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.home-shortcuts { gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.home-shortcut {
+    --tone: var(--accent-strong);
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 20px;
+    gap: 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--workspace-radius);
+}
+.home-shortcut:is([data-target="subscription"], [data-target="routine"]) { --tone: var(--home-blue); }
+.home-shortcut:is([data-target="food"], [data-target="bank"]) { --tone: var(--home-green); }
+.home-shortcut[data-target="notes"] { --tone: var(--home-gold); }
+.home-shortcut .home-shortcut-icon, .home-empty i {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    font-size: 1.18rem;
+    background: color-mix(in srgb, var(--tone) 11%, var(--card-bg));
+    color: var(--tone);
+    border-radius: 16px;
+}
+.home-shortcut strong { color: var(--header-color); font-size: 1.08rem; }
+.home-shortcut:hover { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 5%, var(--card-bg)); }
+.home-reminders { background: var(--card-bg); border: 1px solid var(--border-color); align-self: stretch; display: flex; flex-direction: column; }
+#mainContent .home-panels .home-reminders { padding: 12px var(--workspace-inset) 20px; }
+.home-reminders .home-section-head { margin: 0; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; }
+.home-reminders h2 i { margin-right: 4px; }
+.home-empty { --tone: var(--home-green); flex: 1; flex-direction: column; justify-content: center; text-align: center; padding: 32px 0; color: var(--text-color); }
+.home-empty i { border-radius: 50%; margin-bottom: 8px; width: 60px; height: 60px; font-size: 1.6rem; }
+.home-empty small { max-width: 16em; line-height: 1.7; text-wrap: balance; }
+.home-group { color: var(--text-color); }
+.home-group + .home-group { border-top: 1px solid var(--border-color); }
+.home-group summary { cursor: pointer; padding-block: 16px; font-weight: 600; }
+.home-group[data-expired] summary { color: var(--danger); }
+.home-group span { flex: 1; min-width: 0; }
+.home-group i { font-size: .75rem; }
+.home-group time { white-space: nowrap; }
+.home-group summary:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+@media (max-width: 1110px) {
+    .home-panels { grid-template-columns: minmax(0, 1fr); }
+    .home-landscape { width: 90%; }
+}
+@media (max-width: 850px) {
+    .home-landscape { width: 96%; }
+    .home-shortcuts { gap: 8px; }
+    .home-shortcut { padding: 16px; }
+}
+@media (max-width: 700px) {
+    #mainContent .home-workspace .home-header { padding: 16px 12px clamp(88px, 26vw, 168px); gap: 8px; }
+    .home-landscape { width: 100%; height: auto; }
+    .home-view-toggle { flex: 1; }
+    .home-view-toggle a { flex: 1; justify-content: center; padding: 0; }
+    #mainContent .home-workspace .home-header .header-refresh-btn { font-size: 0; width: 44px; padding: 0; gap: 0; justify-content: center; }
+    .home-header .header-refresh-btn i { font-size: 1rem; }
+    .home-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .home-shortcut { gap: 8px; padding: 16px; }
+    .home-shortcut strong { font-size: 1rem; }
+    .home-shortcut small { font-size: .78rem; }
+    .home-section-head { margin-bottom: 8px; }
+}
+@media (max-width: 379px) {
+    .home-view-toggle i { display: none; }
+    .home-shortcut { padding: 12px; }
+}
+.home-jump { display: none; }
+@media (max-width: 1110px) {
+    .home-jump { display: inline-flex; align-items: center; min-height: 44px; color: var(--home-link); }
+    #homeRemindersTitle { scroll-margin-top: 96px; }
+}
+/* 頂部已保留語音操作，避免浮動按鈕遮住提醒。 */
+body[data-page="home"] .voice-fab:not(.listening) { display: none; }

@@ -3304,3 +3304,28 @@ html:has(.module-picker[open]) { overflow: hidden; }
     .sidebar .menu-group-toggle > span { gap: 4px; }
     .sidebar .sidebar-header { padding-inline-end: 4px; }
 }
+
+/* 共用導覽：滑鼠、觸控與鍵盤使用相同的展開狀態。 */
+#primarySidebar .sidebar-brand-copy h2 i { color: var(--accent-strong); }
+#primarySidebar :is(button, a):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
+@media (min-width: 769px) {
+    #primarySidebar .menu-group:not(.is-hover) .menu { visibility: hidden; pointer-events: none; }
+    #primarySidebar .menu-group:not(.is-hover) .menu-group-chevron { transform: none; }
+    #primarySidebar .menu-group.is-hover .menu-group-chevron { transform: rotate(180deg); }
+    #primarySidebar .menu-item a { min-height: 44px; }
+    #primarySidebar .menu-group .menu { max-height: calc(100dvh - var(--topbar-h, 64px) - 24px); overflow-y: auto; }
+}
+@media (min-width: 1025px) {
+    #primarySidebar .menu-group .menu { top: 100%; }
+    #primarySidebar { background: var(--card-bg); }
+}
+@media (min-width: 769px) and (max-width: 1024px) {
+    #primarySidebar .menu-group .menu {
+        left: 100%;
+        top: 0;
+        max-height: calc(100dvh - 24px - var(--menu-offset, 0px));
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #primarySidebar * { transition: none; }
+}

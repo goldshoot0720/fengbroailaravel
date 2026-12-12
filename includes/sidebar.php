@@ -28,6 +28,7 @@ function fengbroSidebarIsActive($key, $item): bool
     // 的區域變數而非全域變數，global $currentPage 會拿到 null，
     // 導致選單永遠沒有任何一項被標成 active。
     $currentPage = $_GET['page'] ?? 'home';
+    if ($currentPage === 'dashboard') $currentPage = 'home';
     $currentTool = (string) ($_GET['tool'] ?? '');
     $itemPage = $item['page'] ?? ($key === 'home' ? 'home' : $key);
     if (str_starts_with((string) $key, 'tool:')) {
@@ -43,7 +44,7 @@ function fengbroSidebarIsActive($key, $item): bool
 <div class="sidebar-header"><a class="sidebar-home-link" href="index.php?page=home" data-menu-url="page=home" onclick="handleMenuNav(this)" aria-label="前往鋒兄首頁"><span class="sidebar-brand-copy"><h2><i class="fa-solid fa-dragon" aria-hidden="true"></i> 鋒兄AI Laravel</h2><p>私人作業中樞</p></span></a><button id="darkModeToggle" class="dark-mode-btn" type="button" onclick="toggleDarkMode()" aria-label="切換深色模式" title="切換深色模式"><i class="fa-solid fa-moon" aria-hidden="true"></i></button></div>
 <div class="sidebar-groups">
 <?php foreach ($menuGroups as $groupKey => $group): $groupActive = false; foreach ($group['items'] as $k => $it) { if (fengbroSidebarIsActive($k, $it)) { $groupActive = true; break; } } ?>
-<section class="menu-group <?php echo $groupActive ? 'is-open' : ''; ?>" data-menu-group="<?php echo $groupKey; ?>"><button class="menu-group-toggle" type="button" aria-expanded="<?php echo $groupActive ? 'true' : 'false'; ?>" onclick="toggleMenuGroup(this)"><span><i class="fa-solid <?php echo $group['icon']; ?>" aria-hidden="true"></i><?php echo $group['label']; ?></span><i class="fa-solid fa-chevron-down menu-group-chevron" aria-hidden="true"></i></button><ul class="menu">
+<section class="menu-group <?php echo $groupActive ? 'is-open' : ''; ?>" data-menu-group="<?php echo $groupKey; ?>"><button class="menu-group-toggle" type="button" aria-expanded="<?php echo $groupActive ? 'true' : 'false'; ?>" onclick="toggleMenuGroup(this, event)"><span><i class="fa-solid <?php echo $group['icon']; ?>" aria-hidden="true"></i><?php echo $group['label']; ?></span><i class="fa-solid fa-chevron-down menu-group-chevron" aria-hidden="true"></i></button><ul class="menu">
 <?php foreach ($group['items'] as $key => $item):
     $itemPage = $item['page'] ?? ($key === 'home' ? 'home' : $key);
     $itemTool = isset($item['tool']) ? '&tool=' . rawurlencode($item['tool']) : '';
@@ -61,7 +62,29 @@ function fengbroSidebarIsActive($key, $item): bool
 document.documentElement.classList.add('js');
 function toggleMobileMenu(){const s=document.querySelector('.sidebar'),o=document.querySelector('.sidebar-overlay'),b=document.querySelector('.mobile-menu-btn');const open=!s.classList.contains('open');s.classList.toggle('open',open);o.classList.toggle('show',open);b.setAttribute('aria-expanded',String(open));}
 function closeMobileMenu(){document.querySelector('.sidebar')?.classList.remove('open');document.querySelector('.sidebar-overlay')?.classList.remove('show');document.querySelector('.mobile-menu-btn')?.setAttribute('aria-expanded','false');}
-function toggleMenuGroup(button){const w=window.innerWidth;if(w>1024)return;const group=button.closest('.menu-group');if(w>768){const open=!group.classList.contains('is-hover');document.querySelectorAll('.sidebar .menu-group.is-hover').forEach(g=>{if(g!==group){g.classList.remove('is-hover');g.querySelector('.menu-group-toggle')?.setAttribute('aria-expanded','false');}});group.classList.toggle('is-hover',open);button.setAttribute('aria-expanded',String(open));return;}const open=!group.classList.contains('is-open');group.classList.toggle('is-open',open);button.setAttribute('aria-expanded',String(open));localStorage.setItem('fengbro_menu_'+group.dataset.menuGroup,open?'1':'0');}
+const sidebarWide = matchMedia('(min-width: 769px)');
+const sidebarGroups = document.querySelectorAll('#primarySidebar .menu-group');
+function showSidebarMenu(active) {
+    for (const group of sidebarGroups) {
+        const expanded = sidebarWide.matches ? group === active : group.classList.contains('is-open');
+        if (group === active && window.innerWidth <= 1024) {
+            group.style.setProperty('--menu-offset', group.getBoundingClientRect().top + 'px');
+        }
+        group.classList.toggle('is-hover', sidebarWide.matches && expanded);
+        group.querySelector('.menu-group-toggle').setAttribute('aria-expanded', String(expanded));
+    }
+}
+function toggleMenuGroup(button, event) {
+    const group = button.closest('.menu-group');
+    if (sidebarWide.matches) {
+        const mouse = event.pointerType === 'mouse' && event.detail > 0;
+        showSidebarMenu(!mouse && group.classList.contains('is-hover') ? null : group);
+        return;
+    }
+    const open = group.classList.toggle('is-open');
+    button.setAttribute('aria-expanded', String(open));
+    localStorage.setItem('fengbro_menu_' + group.dataset.menuGroup, open ? '1' : '0');
+}
 document.querySelectorAll('.menu-group:not(.is-open)').forEach(group=>{if(localStorage.getItem('fengbro_menu_'+group.dataset.menuGroup)==='1'){group.classList.add('is-open');group.querySelector('.menu-group-toggle').setAttribute('aria-expanded','true');}});
 function rememberLastMenu(){const page=document.body.dataset.page||'';if(!page||page==='home')return;let tool=document.body.dataset.tool||'';if(!/^[a-z0-9-]+$/i.test(tool))tool='';const url=(tool?'page='+page+'&tool='+encodeURIComponent(tool):'page='+page);localStorage.setItem('fengbro_last_menu',url);rememberLastGroupMenu(url);}
 function restoreLastMenu(){const page=document.body.dataset.page||'';if(page&&page!=='home')return;let url=localStorage.getItem('fengbro_last_menu');if(!url||url==='page=home')return;if(url==='page=dashboard'){localStorage.removeItem('fengbro_last_menu');return;}const target='index.php?'+url;const current=window.location.href.split('#')[0];if(current.indexOf('index.php?'+url)>-1||current.indexOf('/?'+url)>-1||current.indexOf('?'+url)>-1)return;window.location.replace(target);}
@@ -75,8 +98,34 @@ function handleGroupTabNav(event,link){const group=link.dataset.group;if(group){
 restoreLastMenu();
 rememberLastMenu();
 function syncTopbarVar(){const s=document.querySelector('.sidebar');if(!s)return;document.documentElement.style.setProperty('--topbar-h',Math.round(s.getBoundingClientRect().height)+'px');}
-if(window.innerWidth>768){syncTopbarVar();window.addEventListener('resize',syncTopbarVar);document.querySelectorAll('.sidebar .menu-group').forEach(g=>{g.addEventListener('mouseenter',()=>g.classList.add('is-hover'));g.addEventListener('mouseleave',()=>g.classList.remove('is-hover'));});}
-document.addEventListener('click',function(e){if(window.innerWidth<769||window.innerWidth>1024)return;if(e.target.closest('.sidebar .menu-group'))return;document.querySelectorAll('.sidebar .menu-group.is-hover').forEach(g=>{g.classList.remove('is-hover');g.querySelector('.menu-group-toggle')?.setAttribute('aria-expanded','false');});});
+function syncSidebarLayout() {
+    showSidebarMenu(null);
+    if (sidebarWide.matches) syncTopbarVar();
+}
+syncSidebarLayout();
+sidebarWide.addEventListener('change', syncSidebarLayout);
+window.addEventListener('resize', () => { if (sidebarWide.matches) syncTopbarVar(); });
+for (const group of sidebarGroups) {
+    group.addEventListener('pointerenter', event => {
+        if (sidebarWide.matches && event.pointerType === 'mouse' &&
+            !document.querySelector('#primarySidebar .menu a:focus-visible')) showSidebarMenu(group);
+    });
+    group.addEventListener('pointerleave', () => {
+        if (sidebarWide.matches && group.classList.contains('is-hover') && !group.matches(':focus-within')) showSidebarMenu(null);
+    });
+    group.addEventListener('focusout', event => {
+        if (sidebarWide.matches && !group.contains(event.relatedTarget) && group.classList.contains('is-hover')) showSidebarMenu(null);
+    });
+    group.addEventListener('keydown', event => {
+        if (sidebarWide.matches && event.key === 'Escape') {
+            group.querySelector('button').focus();
+            showSidebarMenu(null);
+        }
+    });
+}
+document.addEventListener('click', event => {
+    if (sidebarWide.matches && !event.target.closest('.sidebar .menu-group')) showSidebarMenu(null);
+});
 function togglePrivateValues(){const show=!document.body.classList.contains('show-private-values');document.body.classList.toggle('show-private-values',show);const b=document.getElementById('privacyToggle');b.setAttribute('aria-pressed',String(show));b.querySelector('span').textContent=show?'隱藏私密資料':'顯示私密資料';b.querySelector('i').className=show?'fa-solid fa-eye':'fa-solid fa-eye-slash';}
 
 // ── 網站統計（對齊 Appwrite /api/site-visit 與 /api/menu-usage）──────────────
