@@ -117,4 +117,4 @@ $reminderGroups = [
     </aside>
     <script type="application/json" id="homeAlerts"><?= json_encode($homeAlerts, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE) ?></script>
 </div>
-<script defer src="assets/js/home.js?v=20261125"></script>
+<script defer src="assets/js/home.js?v=20261220"></script>

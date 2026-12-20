@@ -71,13 +71,24 @@
         event.preventDefault();
         const view = link.dataset.homeView;
         remember(preferenceKey, view);
-        history.replaceState(history.state, '', link.href);
+        if (view === history.state?.homeView) return;
+        history.pushState({ ...history.state, homeView: view }, '', link.href);
         selectView(view);
         window.dispatchEvent(new CustomEvent('fengbro:home-view-change', { detail: { view } }));
     });
 
-    const initial = home.dataset.initialView === 'full' || readPreference(preferenceKey) === 'full' ? 'full' : 'compact';
+    const page = new URL(location.href).searchParams.get('page');
+    const initial = history.state?.homeView ?? (page === 'home' ? 'compact'
+        : home.dataset.initialView === 'full' || readPreference(preferenceKey) === 'full' ? 'full' : 'compact');
+    history.replaceState({ ...history.state, homeView: initial }, '');
     selectView(initial);
+
+    window.addEventListener('popstate', event => {
+        if (!home.isConnected || !event.state?.homeView) return;
+        const view = event.state.homeView;
+        selectView(view);
+        window.dispatchEvent(new CustomEvent('fengbro:home-view-change', { detail: { view } }));
+    });
 
     function sendNotifications() {
         if (home.isConnected) window.FengbroNotifications?.sendDashboardNotifications(alerts);
